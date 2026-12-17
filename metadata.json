@@ -1,0 +1,6 @@
+{
+  "name": "SAJAN AI",
+  "description": "SAJAN AI - Your Everyday AI Studio featuring AI Chat, Caption Generator, Bio Generator, and Homework Helper.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

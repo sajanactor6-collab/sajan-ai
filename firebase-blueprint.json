@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and app preferences for SAJAN AI.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Google profile photo URL."
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Preferred dark mode setting."
+        },
+        "rewardCredits": {
+          "type": "integer",
+          "description": "Voluntary Studio Spark reward credits earned via rewarded ads."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "darkMode", "rewardCredits", "createdAt", "updatedAt"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "AI Chat conversation metadata owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Conversation title."
+        },
+        "preview": {
+          "type": "string",
+          "description": "Latest message preview snippet."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages in this session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "title", "preview", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside an AI Chat session.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Sender role: user or model."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message text content."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "role", "text", "createdAt"]
+    },
+    "SavedCreation": {
+      "title": "SavedCreation",
+      "description": "Saved or auto-recorded AI output from Caption Generator, Bio Generator, or Homework Helper.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "toolType": {
+          "type": "string",
+          "enum": ["caption", "bio", "homework"],
+          "description": "Originating AI tool."
+        },
+        "title": {
+          "type": "string",
+          "description": "Creation title or category summary."
+        },
+        "promptSummary": {
+          "type": "string",
+          "description": "Summary of user inputs or homework question."
+        },
+        "content": {
+          "type": "string",
+          "description": "Generated AI result."
+        },
+        "platform": {
+          "type": "string",
+          "description": "Target social platform or learning mode."
+        },
+        "category": {
+          "type": "string",
+          "description": "Caption mood/category, bio style, or homework subject."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Optional list of tags or hashtags."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the user favorited this history item."
+        },
+        "charCount": {
+          "type": "integer",
+          "description": "Character count (primarily for generated bios)."
+        },
+        "autoSaved": {
+          "type": "boolean",
+          "description": "Whether this item was recorded automatically."
+        },
+        "conceptOverview": {
+          "type": "string",
+          "description": "Homework concept overview."
+        },
+        "steps": {
+          "type": "array",
+          "description": "Structured step-by-step homework steps."
+        },
+        "finalAnswer": {
+          "type": "string",
+          "description": "Homework final answer."
+        },
+        "simpleExplanation": {
+          "type": "string",
+          "description": "Homework simple explanation."
+        },
+        "studyTip": {
+          "type": "string",
+          "description": "Homework study tip."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "toolType", "title", "promptSummary", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and settings."
+    },
+    "/users/{userId}/chat_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "User-scoped AI chat sessions."
+    },
+    "/users/{userId}/chat_sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's AI chat session."
+    },
+    "/users/{userId}/saved_creations/{creationId}": {
+      "schema": { "$ref": "#/entities/SavedCreation" },
+      "description": "User-scoped saved AI captions, bios, and homework solutions."
+    }
+  }
+}

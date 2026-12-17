@@ -1,0 +1,157 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1000)) &&
+             data.darkMode is bool &&
+             data.rewardCredits is int && data.rewardCredits >= 0 && data.rewardCredits <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatSession(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.preview is string && data.preview.size() <= 300 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.role is string && (data.role == 'user' || data.role == 'model') &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 30000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSavedCreation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.toolType is string && (data.toolType == 'caption' || data.toolType == 'bio' || data.toolType == 'homework') &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.promptSummary is string && data.promptSummary.size() >= 1 && data.promptSummary.size() <= 500 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 30000 &&
+             (!('platform' in data) || (data.platform is string && data.platform.size() <= 60)) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 15 && (data.tags.size() == 0 || data.tags[0] is string))) &&
+             (!('favorite' in data) || data.favorite is bool) &&
+             (!('charCount' in data) || (data.charCount is int && data.charCount >= 0 && data.charCount <= 30000)) &&
+             (!('autoSaved' in data) || data.autoSaved is bool) &&
+             (!('conceptOverview' in data) || (data.conceptOverview is string && data.conceptOverview.size() <= 5000)) &&
+             (!('steps' in data) || (data.steps is list && data.steps.size() <= 30 && (data.steps.size() == 0 || data.steps[0] is string))) &&
+             (!('finalAnswer' in data) || (data.finalAnswer is string && data.finalAnswer.size() <= 5000)) &&
+             (!('simpleExplanation' in data) || (data.simpleExplanation is string && data.simpleExplanation.size() <= 10000)) &&
+             (!('studyTip' in data) || (data.studyTip is string && data.studyTip.size() <= 2000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'darkMode', 'rewardCredits', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'darkMode', 'rewardCredits', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'darkMode', 'rewardCredits', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /chat_sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'preview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'preview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         isValidChatSession(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidChatSession(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'preview', 'messageCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(sessionId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(sessionId) &&
+                           isValidId(messageId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/chat_sessions/$(sessionId)) &&
+                           incoming().keys().hasAll(['userId', 'role', 'text', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'role', 'text', 'createdAt']) &&
+                           isValidChatMessage(incoming(), userId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+        }
+      }
+
+      match /saved_creations/{creationId} {
+        allow get: if isOwner(userId) && isValidId(creationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(creationId) &&
+                         incoming().keys().hasAll(['userId', 'toolType', 'title', 'promptSummary', 'content', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'toolType', 'title', 'promptSummary', 'content', 'platform', 'category', 'tags', 'favorite', 'charCount', 'autoSaved', 'conceptOverview', 'steps', 'finalAnswer', 'simpleExplanation', 'studyTip', 'createdAt']) &&
+                         isValidSavedCreation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(creationId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().toolType == existing().toolType &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidSavedCreation(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['favorite']);
+
+        allow delete: if isOwner(userId) && isValidId(creationId);
+      }
+    }
+  }
+}
